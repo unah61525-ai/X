@@ -1,0 +1,55 @@
+# This is a basic workflow to help you get started with Actions
+
+name: Build X-SETTINGS APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ekstrak ZIP Otomatis Jika Ada
+        run: |
+          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Mengekstrak $ZIP_FILE..."
+            unzip -o "$ZIP_FILE" -d extracted_project
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK & Lisensi
+        uses: android-actions/setup-android@v3
+
+      - name: Terima Semua Lisensi SDK
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: |
+          PROJECT_DIR=$(find . -maxdepth 4 -name "settings.gradle" -exec dirname {} \; | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: File proyek tidak ditemukan! Pastikan X-SETTINGS_GitHub_APK.zip sudah diupload."
+            exit 1
+          fi
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-SETTINGS-APK
+          path: "**/app/build/outputs/apk/debug/*.apk"
